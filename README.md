@@ -2,6 +2,8 @@
 
 The PHP adapter of plaidgrid. It reads the query the web table sends, checks every value by the same rules as the browser and the Node adapter, and gives back the pieces of a SQL statement for PDO on MySQL, PostgreSQL or SQLite. It never runs the statement. It needs PHP 8.1 or newer with mbstring, and no Composer packages at run time.
 
+Version 0.1.0. Install with `composer require plaidgrid/plaidgrid`, or copy this folder and `require` its `autoload.php`; docs at [`docs/`](https://github.com/Rafli1709/plaidgrid/blob/main/docs/servers.md#php).
+
 ```php
 use Plaidgrid\Table;
 
@@ -76,4 +78,4 @@ The same as the Node adapter (`packages/server/README.md`): names only from the 
 
 ## Publishing
 
-Packagist reads a `composer.json` at the root of a repository, so this folder will need its own read-only repository (a split of the monorepo) when it is published. That waits for the release step.
+Packagist reads a `composer.json` at the root of a repository, so this folder is published from its own read-only repository, a split of this one made at each release. The steps are in `RELEASING.md` at the repo root.
