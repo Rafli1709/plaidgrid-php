@@ -1,0 +1,20 @@
+{
+  "all": [
+    {"tag": "memory-only", "reason": "Selection, CSV and natural text order happen in the browser, not on a server"}
+  ],
+  "sqlite": [
+    {"id": "filter.in-one-bad-value-drops-the-list", "reason": "SQLite's BINARY order puts capitals before small letters and é after z, so André Silva and andre silva do not sit side by side"},
+    {"id": "filter.starts", "reason": "SQLite's LIKE ignores only ASCII capitals, so el does not find Élodie"},
+    {"id": "search.search-accent-in-query", "reason": "SQLite's LIKE does not ignore accents"},
+    {"id": "sort.sort-text-collation", "reason": "SQLite's BINARY order puts capitals before small letters and é after z, so André Silva and andre silva do not sit side by side"},
+    {"id": "sort.sort-text-accents-tie", "reason": "SQLite's BINARY order puts capitals before small letters and é after z, so André Silva and andre silva do not sit side by side"}
+  ],
+  "mysql": [],
+  "pgsql": [
+    {"id": "filter.in-one-bad-value-drops-the-list", "reason": "PostgreSQL's und-x-icu order puts andre silva before André Silva, where plaidgrid counts them equal and orders them by id"},
+    {"id": "filter.starts", "reason": "PostgreSQL's ILIKE does not ignore accents, so el does not find Élodie"},
+    {"id": "search.search-accent-in-query", "reason": "PostgreSQL's ILIKE does not ignore accents"},
+    {"id": "sort.sort-text-collation", "reason": "PostgreSQL's und-x-icu order puts andre silva before André Silva, where plaidgrid counts them equal and orders them by id"},
+    {"id": "sort.sort-text-accents-tie", "reason": "PostgreSQL's und-x-icu order puts andre silva before André Silva, where plaidgrid counts them equal and orders them by id"}
+  ]
+}

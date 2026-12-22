@@ -1,0 +1,20 @@
+{
+    "name": "plaidgrid/plaidgrid",
+    "description": "The PHP adapter of plaidgrid: reads the table query, checks every value and gives back the pieces of a SQL statement for PDO on MySQL, PostgreSQL and SQLite.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["table", "datatable", "grid", "pagination", "filter", "sort", "pdo"],
+    "require": {
+        "php": ">=8.1",
+        "ext-mbstring": "*"
+    },
+    "suggest": {
+        "ext-pdo": "To run the statements the adapter builds"
+    },
+    "autoload": {
+        "psr-4": { "Plaidgrid\\": "src/" }
+    },
+    "scripts": {
+        "test": "php tests/run.php"
+    }
+}
