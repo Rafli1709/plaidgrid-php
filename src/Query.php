@@ -185,6 +185,19 @@ final class Query
         ];
     }
 
+    /**
+     * The attributes that let the web table's enhance() take over a table this page printed while the server keeps the paging:
+     * where the JSON is ($src), how many rows match, and the printed page's query (moved to the last page past the end, as
+     * pagination() does). Escaped for HTML, ready to print inside the <table> tag.
+     */
+    public function enhanceAttributes(int|string $total, string $src): string
+    {
+        $pager = $this->pagination($total);
+        $e = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return 'data-pg-src="' . $e($src) . '" data-pg-total="' . $pager['total'] . '" data-pg-query="'
+            . $e($this->withPage($pager['page'])->toQuery()) . '"';
+    }
+
     private static function count(int|string $total): int
     {
         if (is_string($total)) {

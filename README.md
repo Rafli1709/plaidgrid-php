@@ -39,8 +39,32 @@ Prefer the raw query string to `$_GET`. PHP keeps only the last of a name given 
 | `$query->respond($rows, $total)` | The answer in response format v1. Values are put in the form the core reads: decimals as text, dates as YYYY-MM-DD, yes/no as `true` and `false`, whole numbers past 2^53 as text. |
 | `$query->pagination($total)` | `page`, `pages`, `perPage`, `total`, `from`, `to` and `window` for a pager the page prints itself, the same window the web table shows. A page past the end becomes the last page. |
 | `$query->withPage($n)` | The same query on another page, for moving to the last page once the total is known. |
+| `$query->enhanceAttributes($total, $src)` | `data-pg-src`, `data-pg-total` and `data-pg-query` for the `<table>` tag of a table the page prints, escaped for HTML, so the web table's `enhance()` can take it over while PHP keeps the paging. The query is the printed page's, moved to the last page past the end. |
 
 The rows should be keyed by column id, so alias a column whose `dbColumn` differs: `SELECT c.name AS client`.
+
+## A printed table the web table takes over
+
+A PHP page can print one page of the table with its pager links, so it works with JavaScript off, and let the web table take it over while PHP keeps the paging. Print `enhanceAttributes()` in the `<table>` tag, a `data-pg-col` on each head cell and a `data-pg-id` on each row, and mark the printed pager and search form with `data-pg-for` and the table's id. The JSON comes from the same query code at another address (or the same one, answering JSON when asked):
+
+```php
+<form method="get" data-pg-for="invoices">…</form>
+<table id="invoices" <?= $query->enhanceAttributes($total, '/api/invoices') ?>>
+  <thead><tr><th data-pg-col="no">Invoice</th><th data-pg-col="amount">Amount</th></tr></thead>
+  <tbody>
+    <?php foreach ($query->respond($rows, $total)['rows'] as $row): ?>
+      <tr data-pg-id="<?= $e($row['no']) ?>"><td><?= $e($row['no']) ?></td><td data-pg-value="<?= $e($row['amount']) ?>">Rp <?= $e(number_format((float) $row['amount'], 0, ',', '.')) ?></td></tr>
+    <?php endforeach ?>
+  </tbody>
+</table>
+<nav data-pg-for="invoices">… the links of $query->pagination($total) …</nav>
+```
+
+```js
+enhance(document.getElementById('invoices'), { spec: invoicesJson, syncUrl: true });
+```
+
+Print `respond()`'s values, or put them in `data-pg-value` beside formatted text, and print every column the web table can show, so the printed rows hold the same values as the JSON ones. `demo/php/router.php` does all this at `/enhanced`; see `packages/dom/README.md` for the browser's side.
 
 ## The SQL it writes
 

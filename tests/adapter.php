@@ -131,3 +131,9 @@ Check::run('adapter: wrong use throws at once', static function () use ($invoice
 Check::run('adapter: escapeLike makes %, _ and ! plain', static function (): void {
     Check::same('50!%!_off!!', Sql::escapeLike('50%_off!'));
 });
+
+Check::run('adapter: enhanceAttributes gives the source, the total and the printed query, escaped and moved past the end', static function () use ($invoices): void {
+    Check::same('data-pg-src="/api/invoices?x=1&amp;y=&quot;2&quot;" data-pg-total="133" data-pg-query="status=open,late&amp;page=7"',
+        $invoices->read('status=open,late&page=40')->enhanceAttributes(133, '/api/invoices?x=1&y="2"'));
+    Check::same('data-pg-src="/api" data-pg-total="0" data-pg-query=""', $invoices->read('')->enhanceAttributes('0', '/api'));
+});
