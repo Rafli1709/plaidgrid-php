@@ -2,7 +2,7 @@
 
 The PHP adapter of plaidgrid. It reads the query the web table sends, checks every value by the same rules as the browser and the Node adapter, and gives back the pieces of a SQL statement for PDO on MySQL, PostgreSQL or SQLite. It never runs the statement. It needs PHP 8.1 or newer with mbstring, and no Composer packages at run time.
 
-Version 0.1.0. Install with `composer require plaidgrid/plaidgrid`, or copy this folder and `require` its `autoload.php`; docs at [`docs/`](https://github.com/Rafli1709/plaidgrid/blob/main/docs/servers.md#php).
+Version 0.1.0. Install with `composer require plaidgrid/plaidgrid`, or copy this folder and `require` its `autoload.php`; a [step-by-step PHP page](https://rafli1709.github.io/plaidgrid/manual/server-php.html) and the [reference](https://rafli1709.github.io/plaidgrid/servers.html#php) are on the docs site.
 
 ```php
 use Plaidgrid\Table;
