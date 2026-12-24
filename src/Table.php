@@ -17,7 +17,7 @@ final class Table
     private const FORMATS = ['plain', 'number', 'decimal2', 'idr', 'percent', 'date'];
     private const NUMBER_FORMATS = ['number', 'decimal2', 'idr', 'percent'];
     private const RESERVED = ['sort', 'page', 'per_page'];
-    private const COLUMN_KEYS = ['id', 'title', 'kind', 'dbColumn', 'allowed', 'sortable', 'searchable', 'align', 'format', 'hidden', 'priority', 'width', 'editable'];
+    private const COLUMN_KEYS = ['id', 'title', 'kind', 'dbColumn', 'allowed', 'sortable', 'searchable', 'align', 'format', 'hidden', 'priority', 'width', 'editable', 'required', 'pin'];
     private const SIZE_MAX = 1000;
 
     /**
@@ -98,6 +98,64 @@ final class Table
             $problems[] = $problem;
         }
         return new Query($this, $state, $problems);
+    }
+
+    /**
+     * Reads a change the web table sends, { id, changes: { column: value } }: the request body as JSON text
+     * (file_get_contents('php://input')) or an array already decoded from it. Only editable columns are taken and every value
+     * is checked by the browser's rules; a wrong one is reported, never thrown. Save it only when ok() is true.
+     *
+     * @param string|array<array-key, mixed>|null $body
+     */
+    public function readEdit(string|array|null $body): Edit
+    {
+        if (is_string($body)) {
+            $decoded = json_decode($body, false, 64, JSON_BIGINT_AS_STRING);
+            $data = $decoded instanceof \stdClass ? get_object_vars($decoded) : null;
+        } else {
+            $data = $body;
+        }
+        $given = is_array($data) ? ($data['changes'] ?? null) : null;
+        // an object of column => value: a list, or anything else, is not a change
+        $changes = $given instanceof \stdClass ? get_object_vars($given) : (is_array($given) && !array_is_list($given) ? $given : []);
+        if ($changes === []) {
+            return new Edit($this, '', [], [['column' => '', 'code' => 'bad_value', 'reason' => 'not { id, changes: { column: value } }']]);
+        }
+
+        $problems = [];
+        $id = $this->rowIdText($data['id'] ?? null);
+        if ($id === null) {
+            $problems[] = ['column' => $this->rowId, 'code' => 'bad_value', 'reason' => 'not a row id'];
+        }
+        $out = [];
+        // the columns in the definition's order, then the names it does not know
+        foreach ($this->columns as $name => $column) {
+            if (!array_key_exists($name, $changes)) {
+                continue;
+            }
+            [$value, $code, $reason] = $column['editable'] ? Rules::checkEdit($column, $changes[$name]) : [null, 'not_editable', 'not a column that can be edited'];
+            if ($code !== null) {
+                $problems[] = ['column' => $name, 'code' => $code, 'reason' => $reason];
+            } else {
+                $out[$name] = $value;
+            }
+        }
+        foreach (array_keys($changes) as $name) {
+            if (!isset($this->columns[(string) $name])) {
+                $problems[] = ['column' => (string) $name, 'code' => 'not_editable', 'reason' => 'not a column that can be edited'];
+            }
+        }
+        return new Edit($this, $id ?? '', $out, $problems);
+    }
+
+    /** The id of the row to change: a whole number for an int row id (its normal form), else the text exactly as it is. */
+    private function rowIdText(mixed $value): ?string
+    {
+        if ($this->columns[$this->rowId]['kind'] === 'int') {
+            $text = is_string($value) ? Rules::trim($value) : (Rules::isSafeWhole($value) ? (string) (int) $value : '');
+            return preg_match('/^-?[0-9]{1,18}\z/', $text) === 1 ? Rules::normalDecimal($text) : null;
+        }
+        return is_string($value) && $value !== '' && mb_check_encoding($value, 'UTF-8') && !str_contains($value, "\0") && Rules::length($value) <= Rules::TEXT_MAX ? $value : null;
     }
 
     /** @return array<string, mixed> the column with its defaults filled in */
@@ -359,9 +417,6 @@ final class Table
             $where = 'columns[' . $i . ']';
             $c = self::record($raw, $where);
             self::onlyKeys($c, self::COLUMN_KEYS, $where);
-            if (property_exists($c, 'editable')) {
-                throw new TableSpecError($where . '.editable', 'is reserved for inline editing, which comes in v1.x');
-            }
             $id = self::name($c->id ?? null, $where . '.id');
             if (isset($columns[$id])) {
                 throw new TableSpecError($where . '.id', 'the column "' . $id . '" is given twice');
@@ -377,11 +432,16 @@ final class Table
                 'sortable' => self::flag($c, 'sortable', $where),
                 'searchable' => self::flag($c, 'searchable', $where),
                 'hidden' => self::flag($c, 'hidden', $where),
+                'editable' => self::flag($c, 'editable', $where),
+                'required' => self::flag($c, 'required', $where),
                 'align' => property_exists($c, 'align') ? self::oneOf($c->align, self::ALIGNS, $where . '.align') : ($kind === 'int' || $kind === 'decimal' ? 'end' : 'start'),
                 'format' => property_exists($c, 'format') ? self::oneOf($c->format, self::FORMATS, $where . '.format') : ($kind === 'int' || $kind === 'decimal' ? 'number' : ($kind === 'date' ? 'date' : 'plain')),
             ];
             if ($column['searchable'] && $kind !== 'text') {
                 throw new TableSpecError($where . '.searchable', 'only a text column can be part of the search');
+            }
+            if ($column['required'] && !$column['editable']) {
+                throw new TableSpecError($where . '.required', 'is for an editable column');
             }
             if (in_array($column['format'], self::NUMBER_FORMATS, true) && $kind !== 'int' && $kind !== 'decimal') {
                 throw new TableSpecError($where . '.format', 'the format "' . $column['format'] . '" is for int and decimal columns');
@@ -413,6 +473,9 @@ final class Table
                 }
                 $column['width'] = $c->width;
             }
+            if (property_exists($c, 'pin')) {
+                $column['pin'] = self::oneOf($c->pin, ['start', 'end'], $where . '.pin');
+            }
             $columns[$id] = $column;
         }
 
@@ -422,6 +485,9 @@ final class Table
         }
         if ($columns[$rowId]['kind'] !== 'int' && $columns[$rowId]['kind'] !== 'text') {
             throw new TableSpecError('rowId', 'the row id column must be an int or text column');
+        }
+        if ($columns[$rowId]['editable']) {
+            throw new TableSpecError('columns[' . array_search($rowId, array_keys($columns), true) . '].editable', 'the row id cannot be edited');
         }
 
         $search = null;

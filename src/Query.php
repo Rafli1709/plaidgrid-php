@@ -212,8 +212,6 @@ final class Query
         return $total;
     }
 
-    private const SAFE_INT = 9007199254740991; // the largest whole number a browser reads from JSON without losing digits
-
     private static function cell(string $kind, mixed $value): mixed
     {
         if ($value === null) {
@@ -224,7 +222,7 @@ final class Query
                 if (is_string($value) && preg_match('/^-?[0-9]{1,18}\z/', $value) === 1) {
                     $value = (int) $value;
                 }
-                if (is_int($value) && ($value > self::SAFE_INT || $value < -self::SAFE_INT)) {
+                if (is_int($value) && ($value > Rules::SAFE_INT || $value < -Rules::SAFE_INT)) {
                     return (string) $value;
                 }
                 return $value;
@@ -233,7 +231,7 @@ final class Query
                     return (string) $value;
                 }
                 if (is_float($value)) {
-                    return is_finite($value) ? self::floatText($value) : null;
+                    return is_finite($value) ? Rules::floatText($value) : null;
                 }
                 return is_string($value) ? $value : $value;
             case 'bool':
@@ -264,15 +262,5 @@ final class Query
             default:
                 return $value;
         }
-    }
-
-    /** A float as plain text with no exponent: 1250000.0 is 1250000, 1.0E-7 is 0.0000001. */
-    private static function floatText(float $value): string
-    {
-        $text = var_export($value, true);
-        if (stripos($text, 'e') !== false) {
-            $text = rtrim(rtrim(sprintf('%.20F', $value), '0'), '.');
-        }
-        return str_ends_with($text, '.0') ? substr($text, 0, -2) : $text;
     }
 }

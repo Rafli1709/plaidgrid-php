@@ -14,6 +14,8 @@ final class Rules
     public const MATCH_MAX = 100;
     public const LIST_MAX = 50;
     public const PAGE_MAX = 1000000;
+    public const EDIT_TEXT_MAX = 10000;
+    public const SAFE_INT = 9007199254740991; // the largest whole number a browser reads from JSON without losing digits
 
     /** Trims only the ASCII blanks (space, tab, LF, VT, FF, CR). */
     public static function trim(string $text): string
@@ -82,6 +84,54 @@ final class Rules
                 return [null, 'bad_value', 'not true or false'];
         }
         throw new \LogicException('unknown kind ' . $kind);
+    }
+
+    /**
+     * One new value for a column: its normal form (null empties the cell), or a problem.
+     *
+     * @param array<string, mixed> $column
+     * @return array{0: ?string, 1: ?string, 2: ?string} [value, code, reason]
+     */
+    public static function checkEdit(array $column, mixed $input): array
+    {
+        $kind = $column['kind'];
+        $text = '';
+        if (is_string($input)) {
+            if (!mb_check_encoding($input, 'UTF-8') || str_contains($input, "\0")) {
+                return [null, 'bad_value', 'not valid text'];
+            }
+            $text = self::trim($input);
+        } elseif ($input !== null) {
+            if ($kind === 'bool' && is_bool($input)) {
+                $text = $input ? 'true' : 'false';
+            } elseif ($kind === 'int' && self::isSafeWhole($input)) {
+                $text = (string) (int) $input;
+            } elseif ($kind === 'decimal' && (is_int($input) || (is_float($input) && is_finite($input)))) {
+                $text = is_int($input) ? (string) $input : self::floatText($input);
+            } else {
+                return [null, 'bad_value', 'not a ' . $kind . ' value'];
+            }
+        }
+        if ($text === '') {
+            return $column['required'] ? [null, 'required', 'cannot be empty'] : [null, null, null];
+        }
+        return self::check($text, $kind, $column['allowed'] ?? null, self::EDIT_TEXT_MAX);
+    }
+
+    /** A whole number that every language holds exactly. */
+    public static function isSafeWhole(mixed $value): bool
+    {
+        return (is_int($value) || (is_float($value) && is_finite($value) && floor($value) === $value)) && $value <= self::SAFE_INT && $value >= -self::SAFE_INT;
+    }
+
+    /** A float as plain text with no exponent: 1250000.0 is 1250000, 1.0E-7 is 0.0000001. */
+    public static function floatText(float $value): string
+    {
+        $text = var_export($value, true);
+        if (stripos($text, 'e') !== false) {
+            $text = rtrim(rtrim(sprintf('%.20F', $value), '0'), '.');
+        }
+        return str_ends_with($text, '.0') ? substr($text, 0, -2) : $text;
     }
 
     /** 030 is 30, 2.50 is 2.5, -0 is 0. */

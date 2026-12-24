@@ -60,7 +60,10 @@ $fails('columns[1].dbColumn', static function (array &$s): void { $s['columns'][
 $fails('columns[1].dbColumn', static function (array &$s): void { $s['columns'][1]['dbColumn'] = 'name`; DROP TABLE x'; });
 $fails('columns[1].priority', static function (array &$s): void { $s['columns'][1]['priority'] = 4; });
 $fails('columns[1].width', static function (array &$s): void { $s['columns'][1]['width'] = 0; });
-$fails('columns[1].editable', static function (array &$s): void { $s['columns'][1]['editable'] = true; });
+$fails('columns[1].editable', static function (array &$s): void { $s['columns'][1]['editable'] = 'yes'; });
+$fails('columns[1].required', static function (array &$s): void { $s['columns'][1]['required'] = true; });
+$fails('columns[0].editable', static function (array &$s): void { $s['columns'][0]['editable'] = true; });
+$fails('columns[1].pin', static function (array &$s): void { $s['columns'][1]['pin'] = 'left'; });
 $fails('columns[1].colour', static function (array &$s): void { $s['columns'][1]['colour'] = 'red'; });
 $fails('columns[1].sortable', static function (array &$s): void { $s['columns'][1]['sortable'] = 'yes'; });
 $fails('rowId', static function (array &$s): void { $s['rowId'] = 'nope'; });

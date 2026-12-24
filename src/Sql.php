@@ -52,11 +52,7 @@ final class Sql
     /** @internal Use Query::sql(). */
     public static function build(Query $query, string $dialect): self
     {
-        $dialect = match ($dialect) {
-            'mysql', 'sqlite' => $dialect,
-            'pgsql', 'postgres', 'postgresql' => 'pgsql',
-            default => throw new \InvalidArgumentException("dialect must be 'mysql', 'pgsql' or 'sqlite'"),
-        };
+        $dialect = self::dialect($dialect);
         $table = $query->table;
         $like = $dialect === 'pgsql' ? ' ILIKE ' : ' LIKE ';
         $values = [];
@@ -145,21 +141,31 @@ final class Sql
         return new self(implode(' AND ', $where), $values, implode(', ', $order), $limit, $offset);
     }
 
+    /** @internal mysql, pgsql or sqlite, from the names PDO and others use. */
+    public static function dialect(string $dialect): string
+    {
+        return match ($dialect) {
+            'mysql', 'sqlite' => $dialect,
+            'pgsql', 'postgres', 'postgresql' => 'pgsql',
+            default => throw new \InvalidArgumentException("dialect must be 'mysql', 'pgsql' or 'sqlite'"),
+        };
+    }
+
     /** %, _ and ! are plain signs: each gets a ! in front, for ESCAPE '!'. */
     public static function escapeLike(string $text): string
     {
         return preg_replace('/[!%_]/', '!$0', $text);
     }
 
-    /** The column's name in the database, quoted. Names were checked when the definition was read. */
-    private static function name(array $column, string $dialect): string
+    /** @internal The column's name in the database, quoted. Names were checked when the definition was read. */
+    public static function name(array $column, string $dialect): string
     {
         $q = $dialect === 'mysql' ? '`' : '"';
         return implode('.', array_map(static fn (string $part): string => $q . $part . $q, explode('.', $column['dbColumn'] ?? $column['id'])));
     }
 
-    /** A placeholder, with a cast where the database would otherwise compare text with a number as two floats. */
-    private static function cast(string $kind, string $dialect): string
+    /** @internal A placeholder, with a cast where the database would otherwise compare text with a number as two floats. */
+    public static function cast(string $kind, string $dialect): string
     {
         if ($kind === 'int') {
             return match ($dialect) {
@@ -174,8 +180,8 @@ final class Sql
         return '?';
     }
 
-    /** Yes/no as 1 and 0 (MySQL, SQLite) or 'true' and 'false' (PostgreSQL); everything else as its normal text. */
-    private static function bound(string $kind, string $value, string $dialect): string|int
+    /** @internal Yes/no as 1 and 0 (MySQL, SQLite) or 'true' and 'false' (PostgreSQL); everything else as its normal text. */
+    public static function bound(string $kind, string $value, string $dialect): string|int
     {
         if ($kind === 'bool') {
             $yes = $value === 'true';

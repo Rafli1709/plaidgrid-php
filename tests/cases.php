@@ -23,6 +23,23 @@ foreach (glob($specDir . '/cases/*.json') as $file) {
 usort($cases, static fn (array $a, array $b): int => strcmp($a['id'], $b['id']));
 $ids = array_column($cases, 'id');
 
+// the edit cases, their bodies decoded as objects so a list and an empty object stay apart
+$edits = [];
+foreach (json_decode(file_get_contents($specDir . '/cases/edit.json'), false, 512, JSON_THROW_ON_ERROR)->cases as $case) {
+    $expect = json_decode(json_encode($case->expect), true);
+    $edits[] = ['id' => $case->id, 'body' => $case->body, 'expect' => $expect];
+}
+foreach ($edits as $case) {
+    Check::run('read: ' . $case['id'], static function () use ($case, $people): void {
+        // as a server gets it: the JSON text of the request
+        $body = is_string($case['body']) ? $case['body'] : json_encode($case['body'], JSON_PRESERVE_ZERO_FRACTION);
+        $edit = $people->readEdit($body);
+        Check::same($case['expect']['id'], $edit->id(), 'id');
+        Check::same($case['expect']['changes'], $edit->changes(), 'changes');
+        Check::same($case['expect']['problems'], array_map(static fn (array $p): array => ['column' => $p['column'], 'code' => $p['code']], $edit->problems()), 'problems');
+    });
+}
+
 /** A PDO DSN, user and password from an address like mysql://user:password@host:port/db. */
 $connect = static function (string $url): PDO {
     $u = parse_url($url);
@@ -134,7 +151,7 @@ foreach ($targets as $dialect => $open) {
     $db = $open();
     $fill($db, $dialect);
     foreach ($cases as $case) {
-        if (!empty($case['steps'])) {
+        if (!empty($case['steps']) || array_key_exists('body', $case)) {
             continue;
         }
         foreach ($skips['all'] ?? [] as $s) {
@@ -161,4 +178,32 @@ foreach ($targets as $dialect => $open) {
             throw new RuntimeException('skipped as "' . $skip['reason'] . '" but it passes: remove it from cases.skip.json');
         });
     }
+    // then the changes that can be saved, which leave the table changed
+    foreach ($edits as $case) {
+        // the age column here is a 32-bit INTEGER, too small for the 18-digit case
+        if ($case['expect']['problems'] !== [] || $case['id'] === 'edit.int-of-18-digits') {
+            continue;
+        }
+        Check::run($dialect . ': ' . $case['id'], static function () use ($db, $dialect, $case, $people): void {
+            $edit = $people->readEdit($case['body'] instanceof stdClass ? json_encode($case['body']) : $case['body']);
+            $sql = $edit->sql($dialect);
+            $db->prepare('UPDATE people SET ' . $sql->set() . ' WHERE ' . $sql->where())->execute($sql->values());
+            $select = $db->prepare('SELECT * FROM people WHERE id = ?');
+            $select->execute([$edit->id()]);
+            $row = $people->read('')->respond([$select->fetch(PDO::FETCH_ASSOC)], 1)['rows'][0];
+            foreach ($edit->changes() as $column => $value) {
+                $held = $row[$column];
+                if ($value === null) {
+                    Check::same(null, $held, $column);
+                } elseif ($people->column($column)['kind'] === 'decimal') {
+                    Check::same($value, Plaidgrid\Rules::normalDecimal((string) $held), $column);
+                } elseif (is_bool($held)) {
+                    Check::same($value, $held ? 'true' : 'false', $column);
+                } else {
+                    Check::same($value, (string) $held, $column);
+                }
+            }
+        });
+    }
 }
+

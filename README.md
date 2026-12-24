@@ -40,6 +40,8 @@ Prefer the raw query string to `$_GET`. PHP keeps only the last of a name given 
 | `$query->sql($dialect)` | `where()`, `values()`, `orderBy()`, `limit()`, `offset()`. Dialects: `mysql`, `pgsql` (or `postgres`), `sqlite`. |
 | `$query->respond($rows, $total)` | The answer in response format v1. Values are put in the form the core reads: decimals as text, dates as YYYY-MM-DD, yes/no as `true` and `false`, whole numbers past 2^53 as text. |
 | `$query->pagination($total)` | `page`, `pages`, `perPage`, `total`, `from`, `to` and `window` for a pager the page prints itself, the same window the web table shows. A page past the end becomes the last page. |
+| `$table->readEdit($body)` | Reads a saved change `{ id, changes }`, as JSON text or the decoded array. Never throws on a visitor's input: `ok()`, `id()`, `changes()` and `problems()`. |
+| `$edit->sql($dialect, $table = null)` | `set()`, `where()` and `values()` for an `UPDATE` of one row, or `null` when nothing valid changes. **Check who may change that row and those columns before running it.** |
 | `$query->withPage($n)` | The same query on another page, for moving to the last page once the total is known. |
 | `$query->enhanceAttributes($total, $src)` | `data-pg-src`, `data-pg-total` and `data-pg-query` for the `<table>` tag of a table the page prints, escaped for HTML, so the web table's `enhance()` can take it over while PHP keeps the paging. The query is the printed page's, moved to the last page past the end. |
 
